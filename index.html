@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827"><meta name="description" content="Registra tus entrenamientos y consulta tu progreso.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Gym Tracker</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--muted:#9aa8c2;--line:#29344d;--accent:#77e0b5;--text:#f4f7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#111a2e,#090d18 65%);color:var(--text);font:16px system-ui,Arial,sans-serif;min-height:100vh}
+header{padding:24px 18px 14px;max-width:900px;margin:auto}h1{margin:0;font-size:30px}header p{color:var(--muted);margin:6px 0}
+main{max-width:900px;margin:auto;padding:8px 16px 40px}.tabs,.days{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select,input,textarea{font:inherit}button,.day{border:1px solid var(--line);background:#202b43;color:var(--text);border-radius:12px;padding:10px 14px;cursor:pointer}
+button.primary,.day.active{background:var(--accent);color:#082018;border-color:var(--accent);font-weight:700}
+.card{background:rgba(21,29,49,.96);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.exercise{display:grid;grid-template-columns:1fr 90px 80px 34px;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.exercise:last-child{border:0}.exercise small{display:block;color:var(--muted);font-size:12px}
+input,textarea{width:100%;background:#0d1425;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px;min-width:0}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+label{font-size:13px;color:var(--muted)}.field{display:grid;gap:5px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stat{font-size:26px;font-weight:750}.statbox{background:#0d1425;border-radius:12px;padding:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:560px){.exercise{grid-template-columns:1fr 65px 65px 28px;gap:5px;font-size:14px}.exercise input{padding:7px}.grid2{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><h1>🏋️ Gym Tracker</h1><p>Tu registro de entrenamientos, sencillo y a tu ritmo.</p></header>
+<main>
+<section class="grid2">
+<div class="statbox"><div class="muted">Sesiones guardadas</div><div class="stat" id="sessions">0</div></div>
+<div class="statbox"><div class="muted">Día seleccionado</div><div class="stat" id="dayLabel">Lunes</div></div>
+</section>
+<nav class="days" id="days"></nav>
+<section class="card"><h2 id="workoutTitle">Entrenamiento</h2><p class="muted" id="workoutDesc"></p><div id="exerciseList"></div>
+<div class="grid2" style="margin-top:14px"><div class="field"><label for="cardio">Cardio (minutos)</label><input id="cardio" type="number" min="0" max="120" placeholder="Ej. 15"></div><div class="field"><label for="date">Fecha</label><input id="date" type="date"></div></div>
+<div class="field" style="margin-top:12px"><label for="notes">Notas de la sesión</label><textarea id="notes" rows="2" placeholder="Cómo te has encontrado, técnica, descansos..."></textarea></div>
+<div class="actions"><button class="primary" id="save">Guardar sesión</button><button id="clear">Limpiar día</button></div>
+</section>
+<section class="card"><h2>Historial</h2><div id="history" class="muted">Todavía no hay sesiones guardadas.</div><div class="actions"><button id="export">Exportar copia</button><label class="day" for="importFile">Importar copia</label><input id="importFile" type="file" accept="application/json" hidden><button id="deleteAll">Borrar historial</button></div></section>
+<section class="card"><h2>Consejo</h2><p class="muted">Prioriza la técnica y utiliza cargas que puedas controlar. No necesitas levantar el máximo ni entrenar hasta agotarte. Descansa entre sesiones y pide al personal del gimnasio que revise tu técnica si tienes dudas.</p></section>
+</main><footer>Los datos se guardan en este dispositivo. Exporta una copia para no perderlos.</footer>
+<script>
+const plans=[
+{name:"Lunes · Empuje",desc:"Pecho, hombros y tríceps",items:["Press de pecho en máquina","Press inclinado con mancuernas","Elevaciones laterales","Extensión de tríceps en polea"]},
+{name:"Martes · Tirón",desc:"Espalda y bíceps",items:["Jalón al pecho","Remo sentado en polea","Remo con mancuerna apoyado","Curl de bíceps con mancuernas"]},
+{name:"Miércoles · Piernas",desc:"Piernas y zona media",items:["Prensa de piernas","Curl femoral en máquina","Extensión de cuádriceps","Elevación de gemelos","Plancha (tiempo cómodo)"]},
+{name:"Jueves · Torso",desc:"Trabajo general de tren superior",items:["Press de pecho en máquina","Jalón al pecho","Press de hombros en máquina","Face pull en polea"]},
+{name:"Viernes · Brazos",desc:"Brazos, hombros y cardio moderado",items:["Curl de bíceps en polea","Extensión de tríceps con cuerda","Elevaciones laterales","Paseo o bicicleta suave"]}
+];
+const key="gymTrackerDataV1";let data=JSON.parse(localStorage.getItem(key)||'{"history":[]}');let selected=0;
+const $=id=>document.getElementById(id);
+function persist(){localStorage.setItem(key,JSON.stringify(data));renderHistory();$("sessions").textContent=data.history.length}
+function drawDays(){$("days").innerHTML="";plans.forEach((p,i)=>{let b=document.createElement("button");b.className="day"+(i===selected?" active":"");b.textContent=["Lun","Mar","Mié","Jue","Vie"][i];b.onclick=()=>{selected=i;render()};$("days").append(b)})}
+function render(){drawDays();let p=plans[selected];$("dayLabel").textContent=["Lunes","Martes","Miércoles","Jueves","Viernes"][selected];$("workoutTitle").textContent=p.name;$("workoutDesc").textContent=p.desc;$("exerciseList").innerHTML="";
+p.items.forEach((name,i)=>{let row=document.createElement("div");row.className="exercise";row.innerHTML='<div>'+name+'<small>Ejercicio '+(i+1)+'</small></div><div><label>Peso</label><input type="number" min="0" step="0.5" placeholder="kg" data-weight="'+i+'"></div><div><label>Reps</label><input type="number" min="0" placeholder="reps" data-reps="'+i+'"></div><div><input type="checkbox" aria-label="Completado" data-done="'+i+'"></div>';$("exerciseList").append(row)});
+$("cardio").value="";$("notes").value="";$("date").value=new Date().toISOString().slice(0,10)}
+function renderHistory(){let h=$("history");if(!data.history.length){h.textContent="Todavía no hay sesiones guardadas.";return}h.innerHTML="";data.history.slice().reverse().forEach(s=>{let div=document.createElement("div");div.style.cssText="padding:10px 0;border-bottom:1px solid var(--line)";let completed=s.exercises.filter(x=>x.done).length;div.innerHTML="<strong>"+s.date+" · "+plans[s.day].name+"</strong><div class='muted'>"+completed+"/"+s.exercises.length+" ejercicios completados · Cardio: "+(s.cardio||0)+" min</div>"+(s.notes?"<div class='muted'>"+escapeHtml(s.notes)+"</div>":"");h.append(div)})}
+function escapeHtml(t){return t.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("save").onclick=()=>{let p=plans[selected],ex=p.items.map((name,i)=>({name,weight:$("exerciseList").querySelector('[data-weight="'+i+'"]').value,reps:$("exerciseList").querySelector('[data-reps="'+i+'"]').value,done:$("exerciseList").querySelector('[data-done="'+i+'"]').checked}));if(!ex.some(x=>x.done||x.weight||x.reps)&&!$("notes").value.trim()&&!$("cardio").value){alert("Registra algún ejercicio, cardio o nota antes de guardar.");return}data.history.push({day:selected,date:$("date").value||new Date().toISOString().slice(0,10),exercises:ex,cardio:$("cardio").value,notes:$("notes").value});persist();alert("Sesión guardada.")};
+$("clear").onclick=()=>{if(confirm("¿Limpiar los datos de este día?"))render()};
+$("export").onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="gym-tracker-copia.json";a.click();URL.revokeObjectURL(url)};
+$("importFile").onchange=async e=>{try{let obj=JSON.parse(await e.target.files[0].text());if(!Array.isArray(obj.history))throw Error();data=obj;persist();alert("Copia importada.")}catch{alert("No se pudo importar ese archivo.")}e.target.value=""};
+$("deleteAll").onclick=()=>{if(confirm("¿Borrar todo el historial? Esta acción no se puede deshacer.")){data={history:[]};persist()}};
+$("sessions").textContent=data.history.length;render();renderHistory();
+if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script></body></html>
